@@ -3,27 +3,44 @@ import { BaseData } from "./data.js";
 
 import fs from "fs";
 
-export interface ModuleData {
-	readonly instance: IModule;
-	readonly folder: string;
-}
-
 export interface IModule {
 	readonly name: string;
+
 	readonly data?: BaseData;
 	readonly log?: ReturnType<typeof Core.log.makeFunctions>;
 
-	readonly initializeBefore?: string[];
-	readonly initializeAfter?: string[];
-	initialize(): Promise<void>;
+	initialize?(): Promise<void>;
 }
 
 /** key is module name */
-export class Modules extends Map<string, ModuleData> {
-	getInstance<Module extends IModule>(name: string) {
-		const module = this.get(name);
-		if (module == null) return module;
-		return module.instance as Module;
+export class Modules {
+	readonly instances: Set<IModule> = new Set();
+	readonly folders: Map<string, string> = new Map();
+
+	is<Module extends IModule>(module: IModule, name: string): module is Module {
+		return module.name === name;
+	}
+
+	onInitialize<Module extends IModule>(_this: IModule, name: string, _event: "before", callback: (module: Module) => void): this;
+	onInitialize<Module extends IModule>(_this: IModule, name: string, _event: "after", callback: (module: Module | string) => void): this;
+	onInitialize<Module extends IModule>(_this: IModule, name: string, _event: "before" | "after", callback: (module: Module | string) => void) {
+		const event = `${_event}ModuleInitialize` as const;
+		const parentCallback = _event === "before" ?
+			(module: IModule) => {
+				if (this.is<Module>(module, name)) {
+					Core.off(event, parentCallback);
+					callback(module);
+				}
+			}
+		:
+			(module: IModule | string) => {
+				if (typeof module === "string" ? module === name : this.is<Module>(module, name)) {
+					Core.off(event, parentCallback);
+					callback(module as Module | string);
+				}
+			};
+		Core.on(event, parentCallback);
+		return this;
 	}
 
 	setReadonlyFields<Obj extends object, Key extends keyof Obj>(obj: Obj, fields: Pick<Obj, Key>): Obj {
@@ -37,7 +54,8 @@ export class Modules extends Map<string, ModuleData> {
 			if (fs.existsSync(`src/modules/${folder.name}/disabled`) || fs.existsSync(`dist/modules/${folder.name}/disabled`)) continue;
 			try {
 				const instance: IModule = (await import(`./modules/${folder.name}/index.js`)).default;
-				this.set(instance.name, {instance, folder: folder.name});
+				this.instances.add(instance);
+				this.folders.set(instance.name, folder.name);
 			} catch(error) {
 				Core.log.error(`Loading module in folder "${folder.name}" failed`, {error, args: {triedToRun: `import(./dist/modules/${folder.name}/index.js)`}});
 				continue;
@@ -46,62 +64,24 @@ export class Modules extends Map<string, ModuleData> {
 	}
 
 	async initialize() {
-		const executeOrder67 = (() => {
-			const names = Array.from(this.keys());
-			const originalIndex = new Map(names.map((n, i) => [n, i]));
+		for (const instance of this.instances) {
+			if (instance.initialize == null) continue;
 
-			const next = new Map<string, Set<string>>(names.map(n => [n, new Set<string>()]));
-			const indegree = new Map<string, number>(names.map(n => [n, 0]));
-
-			const link = (from: string, to: string) => {
-				if (from === to || !next.has(from) || !next.has(to)) return;
-				const set = next.get(from)!;
-				if (set.has(to)) return;
-				set.add(to);
-				indegree.set(to, indegree.get(to)! + 1);
-			};
-
-			for (const name of names) {
-				const instance = this.get(name)!.instance;
-				if (instance.initializeAfter != null) for (const query of instance.initializeAfter) link(query, name);
-				if (instance.initializeBefore != null) for (const query of instance.initializeBefore) link(name, query);
-			}
-
-			const ready = names.filter(n => indegree.get(n) === 0);
-			const result: string[] = [];
-
-			while (ready.length > 0) {
-				ready.sort((a, b) => originalIndex.get(a)! - originalIndex.get(b)!);
-				const name = ready.shift()!;
-				result.push(name);
-
-				for (const dep of next.get(name)!) {
-					const left = indegree.get(dep)! - 1;
-					indegree.set(dep, left);
-					if (left === 0) ready.push(dep);
-				}
-			}
-
-			if (result.length !== names.length) {
-				const stuck = names.filter(n => indegree.get(n)! > 0);
-				Core.log.fatal(`Cyclic dependency detected, please check initializeBefore and initializeAfter fields of module${stuck.length > 1 ? "s" : ""}: ${stuck.join(", ")}`);
-			}
-
-			return result;
-		})();
-
-		for (const name of executeOrder67) {
-			const instance = this.get(name)!.instance;
+			Core.emit("beforeModuleInitialize", instance);
 			try {
-				await instance.initialize();
+				await instance.initialize!();
 			} catch(error) {
-				Core.log.error(`Initializing module "${name}" failed`, {error});
-				this.delete(name);
+				Core.log.error(`Initializing module "${instance.name}" failed`, {error});
+				this.instances.delete(instance);
 			}
+			Core.emit("afterModuleInitialize", instance);
 		}
 
-		if (executeOrder67.length > 0)
-			Core.log.info(`${executeOrder67.length} modules initialized: ${executeOrder67.join(", ")}`);
+		const moduleNames = Array.from(this.instances.values()).map(i => i.name);
+		if (moduleNames.length > 0)
+			Core.log.info(`${moduleNames.length} modules initialized`, {args: {modules: moduleNames.join(", ")}});
+		else
+			Core.log.warn(`No modules to initialize`);
 	}
 }
 export default new Modules();

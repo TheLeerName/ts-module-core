@@ -1,6 +1,6 @@
 import FilesController from "./files.js";
 import * as LogController from "./log.js";
-import ModulesController from "./modules.js";
+import ModulesController, { type IModule } from "./modules.js";
 import * as TasksController from "./tasks.js";
 import TerminalCommands from "./terminal-commands.js";
 
@@ -14,6 +14,8 @@ interface CoreEvents {
 	 * TIP: constructor of modules calls before running terminal commands
 	 */
 	initialized: () => void;
+	beforeModuleInitialize: (module: IModule) => void;
+	afterModuleInitialize: (module: IModule | string) => void;
 }
 
 export class Core extends EventEmitter {
