@@ -157,8 +157,10 @@ export function warn(msg: any, options?: {args?: Record<string, any>, causedBy?:
 		message.terminal += `\n    ${k}: \x1b[32m${v}\x1b[0m`;
 	}
 
-	if (options.causedBy)
+	if (options.causedBy) {
 		message.file += `\nCaused by: ${options.causedBy instanceof Error ? `${options.causedBy.name}: ${options.causedBy.message}` : options.causedBy}`;
+		message.terminal += `\nCaused by: \x1b[31m${options.causedBy instanceof Error ? `${options.causedBy.name}: ${options.causedBy.message}` : options.causedBy}\x1b[0m`;
+	}
 
 	// stack trace
 	//if (stack) {
@@ -231,10 +233,13 @@ export function error(msg: any, options?: {args?: Record<string, any>, error?: a
 		message.terminal += `\n    ${k}: \x1b[32m${v}\x1b[0m`;
 	}
 
+	if (options.error) {
+		message.file += `\nCaused by: ${options.error instanceof Error ? `${options.error.name}: ${options.error.message}` : options.error}`;
+		message.terminal += `\nCaused by: \x1b[31m${options.error instanceof Error ? `${options.error.name}: ${options.error.message}` : options.error}\x1b[0m`;
+	}
+
 	// stack trace
 	if (stack) {
-		if (options.error)
-			message.file += `\nCaused by: ${options.error instanceof Error ? `${options.error.name}: ${options.error.message}` : options.error}`;
 		message.file +=     `\n${latestStackTrace}`;
 		//message.terminal += `\n${latestStackTrace}`; // uncomment for printing stacks to terminal
 	}
