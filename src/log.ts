@@ -102,6 +102,7 @@ export function info(msg: any, options?: {args?: Record<string, any>, module?: s
 
 	// arguments specified in options.args
 	if (options.args) for (let [k, v] of Object.entries(options.args)) {
+		if (v === undefined) continue;
 		v = JSON.stringify(v);
 		message.file +=     `\n    ${k}: ${v}`;
 		//message.terminal += `\n    ${k}: \x1b[32m${v}\x1b[0m`;
@@ -150,6 +151,7 @@ export function warn(msg: any, options?: {args?: Record<string, any>, causedBy?:
 
 	// arguments specified in options.args
 	if (options.args) for (let [k, v] of Object.entries(options.args)) {
+		if (v === undefined) continue;
 		v = JSON.stringify(v);
 		message.file +=     `\n    ${k}: ${v}`;
 		//message.terminal += `\n    ${k}: \x1b[32m${v}\x1b[0m`;
@@ -223,6 +225,7 @@ export function error(msg: any, options?: {args?: Record<string, any>, error?: a
 
 	// arguments specified in options.args
 	if (options.args) for (let [k, v] of Object.entries(options.args)) {
+		if (v === undefined) continue;
 		v = JSON.stringify(v);
 		message.file +=     `\n    ${k}: ${v}`;
 		//message.terminal += `\n    ${k}: \x1b[32m${v}\x1b[0m`;
@@ -295,6 +298,7 @@ export function fatal(msg: any, options?: {args?: Record<string, any>, error?: a
 
 	// arguments specified in options.args
 	if (options.args) for (let [k, v] of Object.entries(options.args)) {
+		if (v === undefined) continue;
 		v = JSON.stringify(v);
 		message.file +=     `\n    ${k}: ${v}`;
 		//message.terminal += `\n    ${k}: \x1b[32m${v}\x1b[0m`;
