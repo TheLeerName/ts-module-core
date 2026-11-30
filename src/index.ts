@@ -2,7 +2,7 @@ import FilesController from "./files.js";
 import * as LogController from "./log.js";
 import ModulesController from "./modules.js";
 import * as TasksController from "./tasks.js";
-import TerminalCommands from "./terminal-commands/index.js";
+import TerminalCommands from "./terminal-commands.js";
 
 import hD from "humanize-duration";
 import { EventEmitter } from "node:events";
@@ -29,6 +29,7 @@ export class Core extends EventEmitter {
 	readonly log = LogController;
 	readonly modules = ModulesController;
 	readonly tasks = TasksController;
+	readonly terminalCommands = TerminalCommands;
 
 	humanizeDuration(n: number) {
 		return hD(n, {language: "ru", units: ["d", "h", "m", "s", "ms"]});
@@ -43,8 +44,8 @@ export class Core extends EventEmitter {
 		if (await TerminalCommands.run())
 			return;
 
-		this.log.releaseStoppedTerminalOutput();
 		await this.modules.initialize();
+		this.log.releaseStoppedTerminalOutput();
 		this.emit("initialized");
 	}
 
@@ -73,3 +74,5 @@ export * from "./data.js";
 export * from "./log.js";
 export * from "./modules.js";
 export * from "./types.js";
+export * from "./terminal-commands.js";
+export * from "./counter.js";
