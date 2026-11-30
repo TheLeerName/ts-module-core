@@ -105,7 +105,7 @@ export function info(msg: any, options?: {args?: Record<string, any>, module?: s
 		if (v === undefined) continue;
 		v = JSON.stringify(v);
 		message.file +=     `\n    ${k}: ${v}`;
-		//message.terminal += `\n    ${k}: \x1b[32m${v}\x1b[0m`;
+		message.terminal += `\n    ${k}: \x1b[32m${v}\x1b[0m`;
 	}
 
 	// stack trace
@@ -154,7 +154,7 @@ export function warn(msg: any, options?: {args?: Record<string, any>, causedBy?:
 		if (v === undefined) continue;
 		v = JSON.stringify(v);
 		message.file +=     `\n    ${k}: ${v}`;
-		//message.terminal += `\n    ${k}: \x1b[32m${v}\x1b[0m`;
+		message.terminal += `\n    ${k}: \x1b[32m${v}\x1b[0m`;
 	}
 
 	if (options.causedBy)
@@ -228,7 +228,7 @@ export function error(msg: any, options?: {args?: Record<string, any>, error?: a
 		if (v === undefined) continue;
 		v = JSON.stringify(v);
 		message.file +=     `\n    ${k}: ${v}`;
-		//message.terminal += `\n    ${k}: \x1b[32m${v}\x1b[0m`;
+		message.terminal += `\n    ${k}: \x1b[32m${v}\x1b[0m`;
 	}
 
 	// stack trace
@@ -301,7 +301,7 @@ export function fatal(msg: any, options?: {args?: Record<string, any>, error?: a
 		if (v === undefined) continue;
 		v = JSON.stringify(v);
 		message.file +=     `\n    ${k}: ${v}`;
-		//message.terminal += `\n    ${k}: \x1b[32m${v}\x1b[0m`;
+		message.terminal += `\n    ${k}: \x1b[32m${v}\x1b[0m`;
 	}
 
 	// stack trace
