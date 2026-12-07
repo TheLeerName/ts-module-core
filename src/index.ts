@@ -1,7 +1,6 @@
 import FilesController from "./files.js";
 import * as LogController from "./log.js";
 import ModulesController, { type IModule } from "./modules.js";
-import * as TasksController from "./tasks.js";
 import TerminalCommands from "./terminal-commands.js";
 
 import hD from "humanize-duration";
@@ -30,7 +29,6 @@ export class Core extends EventEmitter {
 	readonly fs = FilesController;
 	readonly log = LogController;
 	readonly modules = ModulesController;
-	readonly tasks = TasksController;
 	readonly terminalCommands = TerminalCommands;
 
 	humanizeDuration(n: number) {
@@ -72,9 +70,10 @@ export class Core extends EventEmitter {
 }
 export default new Core();
 
+export * from "./counter.js";
 export * from "./data.js";
 export * from "./log.js";
 export * from "./modules.js";
-export * from "./types.js";
+export * from "./tasks.js";
 export * from "./terminal-commands.js";
-export * from "./counter.js";
+export * from "./types.js";
