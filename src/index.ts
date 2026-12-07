@@ -44,8 +44,8 @@ export class Core extends EventEmitter {
 		if (await TerminalCommands.run())
 			return;
 
-		await this.modules.initialize();
 		this.log.releaseStoppedTerminalOutput();
+		await this.modules.initialize();
 		this.emit("initialized");
 	}
 
