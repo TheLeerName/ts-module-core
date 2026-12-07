@@ -5,7 +5,7 @@ import fs from "fs";
 
 export interface IModule {
 	readonly name: string;
-
+	readonly doNotAutoAdd?: true;
 	readonly data?: BaseData;
 	readonly log?: ReturnType<typeof Core.log.makeFunctions>;
 
@@ -54,7 +54,7 @@ export class Modules {
 			if (fs.existsSync(`src/modules/${folder.name}/disabled`) || fs.existsSync(`dist/modules/${folder.name}/disabled`)) continue;
 			try {
 				const instance: IModule = (await import(`./modules/${folder.name}/index.js`)).default;
-				this.instances.add(instance);
+				if (instance.doNotAutoAdd) this.instances.add(instance);
 				this.folders.set(instance.name, folder.name);
 			} catch(error) {
 				Core.log.error(`Loading module in folder "${folder.name}" failed`, {error, args: {triedToRun: `import(./dist/modules/${folder.name}/index.js)`}});
