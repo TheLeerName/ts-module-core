@@ -8,11 +8,11 @@
 		"typescript": "^6.0.3"
 	},
 	"dependencies": {
-		"axios-retry": "^4.5.0",
 		"discord.js": "^14.26.4",
 		"humanize-duration": "^3.33.2",
 		"rcon": "^1.1.0",
 		"rcon-client": "^4.2.5",
+		"retry-axios": "^4.0.3",
 		"ssh2-sftp-client": "^12.1.1",
 		"twitch.ts": "github:TheLeerName/twitch.ts#v2.0.10",
 		"yaml": "^2.9.0"
