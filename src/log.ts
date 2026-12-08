@@ -237,7 +237,7 @@ export function error(msg: any, options?: {args?: Record<string, any>, causedBy?
 
 	addArgsToMessage(message, options.args);
 	addCausedByToMessage(message, options.causedBy);
-	//addStackTraceToMessage(message, "terminal"); // remove 2nd argument for printing stacks to terminal
+	addStackTraceToMessage(message, "terminal"); // remove 2nd argument for printing stacks to terminal
 	addStringToMessage(message, "\n");
 	outputMessage(message, options.module, options.dontPrint);
 }
