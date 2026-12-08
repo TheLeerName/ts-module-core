@@ -70,11 +70,12 @@ export class Modules {
 			Core.emit("beforeModuleInitialize", instance);
 			try {
 				await instance.initialize!();
+				Core.emit("afterModuleInitialize", instance);
 			} catch(causedBy) {
 				Core.log.error(`Initializing module "${instance.name}" failed`, {causedBy});
 				this.instances.delete(instance);
+				Core.emit("afterModuleInitialize", instance.name);
 			}
-			Core.emit("afterModuleInitialize", instance);
 		}
 
 		const moduleNames = Array.from(this.instances.values()).map(i => i.name);
