@@ -214,6 +214,7 @@ export function error(msg: any, options?: {args?: Record<string, any>, causedBy?
 		ignoreNextStacks = options.ignoreNextStacks ?? 0;
 		stack = causedBy.stack;
 		addNameToMessage(message, options.module);
+		addStringToMessage(message, `${msg}`);
 
 		const fields = Object.getOwnPropertyNames(causedBy);
 		fields.splice(fields.indexOf("message"), 1);
@@ -231,6 +232,7 @@ export function error(msg: any, options?: {args?: Record<string, any>, causedBy?
 		ignoreNextStacks = options.ignoreNextStacks ?? 1;
 		stack = new Error().stack;
 		addNameToMessage(message, options.module);
+		addStringToMessage(message, `${msg}`);
 	}
 
 	addArgsToMessage(message, options.args);
@@ -255,6 +257,7 @@ export function fatal(msg: any, options?: {args?: Record<string, any>, causedBy?
 		ignoreNextStacks = options.ignoreNextStacks ?? 0;
 		stack = causedBy.stack;
 		addNameToMessage(message, options.module);
+		addStringToMessage(message, `${msg}`);
 
 		const fields = Object.getOwnPropertyNames(causedBy);
 		fields.splice(fields.indexOf("message"), 1);
@@ -272,6 +275,7 @@ export function fatal(msg: any, options?: {args?: Record<string, any>, causedBy?
 		ignoreNextStacks = options.ignoreNextStacks ?? 1;
 		stack = new Error().stack;
 		addNameToMessage(message, options.module);
+		addStringToMessage(message, `${msg}`);
 	}
 
 	addArgsToMessage(message, options.args);
