@@ -90,10 +90,10 @@ function addNameToMessage(message: Message, moduleName: string, ignore?: keyof M
 		message.file += `[${latestStackFilePart}] `;
 }
 
-function addCausedByToMessage(message: Message, causedBy: any | undefined, ignore?: keyof Message) {
+function addCausedByToMessage(message: Message, type: MessageType, causedBy: any | undefined, ignore?: keyof Message) {
 	if (causedBy != null) {
 		if (message.terminal != null && ignore !== "terminal")
-			message.terminal += `\nCaused by: \x1b[31m${Core.errorToString(causedBy)}\x1b[0m`;
+			message.terminal += `\nCaused by: \x1b[${type === "WARN" ? 33 : 31}m${Core.errorToString(causedBy)}\x1b[0m`;
 		if (message.file != null && ignore !== "file")
 			message.file += `\nCaused by: ${Core.errorToString(causedBy)}`;
 	}
@@ -193,7 +193,7 @@ export function warn(msg: any, options?: {args?: Record<string, any>, causedBy?:
 	addNameToMessage(message, options.module);
 	addStringToMessage(message, `${msg}`);
 	addArgsToMessage(message, options.args);
-	addCausedByToMessage(message, options.causedBy);
+	addCausedByToMessage(message, "WARN", options.causedBy);
 	//addStackTraceToMessage(message, "terminal"); // remove 2nd argument for printing stacks to terminal
 	addStringToMessage(message, "\n");
 	outputMessage(message, options.module, options.dontPrint);
@@ -236,7 +236,7 @@ export function error(msg: any, options?: {args?: Record<string, any>, causedBy?
 	}
 
 	addArgsToMessage(message, options.args);
-	addCausedByToMessage(message, options.causedBy);
+	addCausedByToMessage(message, "ERROR", options.causedBy);
 	addStackTraceToMessage(message, "terminal"); // remove 2nd argument for printing stacks to terminal
 	addStringToMessage(message, "\n");
 	outputMessage(message, options.module, options.dontPrint);
@@ -279,7 +279,7 @@ export function fatal(msg: any, options?: {args?: Record<string, any>, causedBy?
 	}
 
 	addArgsToMessage(message, options.args);
-	addCausedByToMessage(message, options.causedBy);
+	addCausedByToMessage(message, "FATAL", options.causedBy);
 	addStackTraceToMessage(message);
 	addStringToMessage(message, "\n");
 	outputMessage(message, options.module, options.dontPrint);
