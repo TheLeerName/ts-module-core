@@ -7,11 +7,11 @@ export interface ModuleLogFunctions {
 	error: ModuleLogFunctionError;
 	fatal: ModuleLogFunctionFatal;
 }
-export type ModuleLogFunctionInfo = (msg: any, options?: {args?: Record<string, any>, module?: string, ignoreNextStacks?: number, dontPrintTerminal?: boolean, dontPrintFile?: boolean}) => void;
+export type ModuleLogFunctionInfo = (msg: any, options?: {args?: Record<string, any>, module?: string, ignoreNextStacks?: number, dontPrint?: keyof Message}) => void;
 export type ModuleLogFunctionVerbose = (msg: any, options?: {args?: Record<string, any>, module?: string, ignoreNextStacks?: number}) => void;
-export type ModuleLogFunctionWarn = (msg: any, options?: {args?: Record<string, any>, causedBy?: any, module?: string, ignoreNextStacks?: number, dontPrintTerminal?: boolean, dontPrintFile?: boolean}) => void;
-export type ModuleLogFunctionError = (msg: any, options?: {args?: Record<string, any>, error?: any, module?: string, ignoreNextStacks?: number, dontPrintTerminal?: boolean, dontPrintFile?: boolean}) => void;
-export type ModuleLogFunctionFatal = (msg: any, options?: {args?: Record<string, any>, error?: any, module?: string, ignoreNextStacks?: number, dontPrintTerminal?: boolean, dontPrintFile?: boolean, errorCode?: number}) => never;
+export type ModuleLogFunctionWarn = (msg: any, options?: {args?: Record<string, any>, causedBy?: any, module?: string, ignoreNextStacks?: number, dontPrint?: keyof Message}) => void;
+export type ModuleLogFunctionError = (msg: any, options?: {args?: Record<string, any>, causedBy?: any, module?: string, ignoreNextStacks?: number, dontPrint?: keyof Message}) => void;
+export type ModuleLogFunctionFatal = (msg: any, options?: {args?: Record<string, any>, causedBy?: any, module?: string, ignoreNextStacks?: number, dontPrint?: keyof Message, errorCode?: number}) => Promise<never>;
 
 export function makeFunctions(moduleName: string): ModuleLogFunctions {
 	return {
@@ -19,7 +19,7 @@ export function makeFunctions(moduleName: string): ModuleLogFunctions {
 			if (!options)
 				options = {};
 			options.ignoreNextStacks = options.ignoreNextStacks ? options.ignoreNextStacks : 2;
-			return info(msg, { args: options.args, module: options.module ?? moduleName, ignoreNextStacks: options.ignoreNextStacks, dontPrintTerminal: options.dontPrintTerminal, dontPrintFile: options.dontPrintFile });
+			return info(msg, { args: options.args, module: options.module ?? moduleName, ignoreNextStacks: options.ignoreNextStacks, dontPrint: options.dontPrint });
 		},
 		verbose: (msg, options) => {
 			if (!options)
@@ -31,182 +31,191 @@ export function makeFunctions(moduleName: string): ModuleLogFunctions {
 			if (!options)
 				options = {};
 			options.ignoreNextStacks = options.ignoreNextStacks ? options.ignoreNextStacks : 2;
-			return warn(msg, { args: options.args, causedBy: options.causedBy, module: options.module ?? moduleName, ignoreNextStacks: options.ignoreNextStacks, dontPrintTerminal: options.dontPrintTerminal, dontPrintFile: options.dontPrintFile });
+			return warn(msg, { args: options.args, causedBy: options.causedBy, module: options.module ?? moduleName, ignoreNextStacks: options.ignoreNextStacks, dontPrint: options.dontPrint });
 		},
 		error: (msg, options) => {
 			if (!options)
 				options = {};
-			options.ignoreNextStacks = options.ignoreNextStacks ? options.ignoreNextStacks : (msg instanceof Error || options.error instanceof Error ? 0 : 2);
-			return error(msg, { args: options.args, module: options.module ?? moduleName, error: options.error, ignoreNextStacks: options.ignoreNextStacks, dontPrintTerminal: options.dontPrintTerminal, dontPrintFile: options.dontPrintFile });
+			options.ignoreNextStacks = options.ignoreNextStacks ? options.ignoreNextStacks : (msg instanceof Error || options.causedBy instanceof Error ? 0 : 2);
+			return error(msg, { args: options.args, module: options.module ?? moduleName, causedBy: options.causedBy, ignoreNextStacks: options.ignoreNextStacks, dontPrint: options.dontPrint });
 		},
-		fatal: (msg, options) => {
+		fatal: async(msg, options) => {
 			if (!options)
 				options = {};
-			options.ignoreNextStacks = options.ignoreNextStacks ? options.ignoreNextStacks : (msg instanceof Error || options.error instanceof Error ? 0 : 2);
-			return fatal(msg, { args: options.args, module: options.module ?? moduleName, error: options.error, ignoreNextStacks: options.ignoreNextStacks, dontPrintTerminal: options.dontPrintTerminal, dontPrintFile: options.dontPrintFile, errorCode: options.errorCode });
+			options.ignoreNextStacks = options.ignoreNextStacks ? options.ignoreNextStacks : (msg instanceof Error || options.causedBy instanceof Error ? 0 : 2);
+			return fatal(msg, { args: options.args, module: options.module ?? moduleName, causedBy: options.causedBy, ignoreNextStacks: options.ignoreNextStacks, dontPrint: options.dontPrint, errorCode: options.errorCode });
 		}
 	};
 }
 
+interface Message {
+	terminal?: string;
+	file?: string;
+}
+type MessageType = "VERBOSE" | "INFO" | "WARN" | "ERROR" | "FATAL";
+
+function addStringToMessage(message: Message, str: string, ignore?: keyof Message) {
+	if (message.terminal != null && ignore !== "terminal")
+		message.terminal += str;
+	if (message.file != null && ignore !== "file")
+		message.file += str;
+}
+
+function addTimeToMessage(message: Message, date: Date, ignore?: keyof Message) {
+	const time = {h: formatDigit(date.getUTCHours()), m: formatDigit(date.getUTCMinutes()), s: formatDigit(date.getUTCSeconds()), ms: formatDigit(date.getUTCMilliseconds())};
+	if (message.terminal != null && ignore !== "terminal")
+		message.terminal += `[\x1b[34m${time.h}:${time.m}:${time.s}.${time.ms}\x1b[0m] `;
+	if (message.file != null && ignore !== "file")
+		message.file += `[${time.h}:${time.m}:${time.s}.${time.ms}] `;
+}
+
+function addTypeToMessage(message: Message, type: MessageType, ignore?: keyof Message) {
+	if (message.terminal != null && ignore !== "terminal") {
+		if (type === "WARN" || type === "ERROR" || type === "FATAL") {
+			const colorID = type === "WARN" ? 33 : 31;
+			message.terminal += `[\x1b[${colorID}m${type}\x1b[0m] `;
+		}
+		else
+			message.terminal += `[${type}] `;
+	}
+
+	if (message.file != null && ignore !== "file")
+		message.file += `[${type}] `;
+}
+
+function addNameToMessage(message: Message, moduleName: string, ignore?: keyof Message) {
+	if (message.terminal != null && ignore !== "terminal")
+		message.terminal += `[\x1b[36m${moduleName}\x1b[0m] `;
+	if (message.file != null && ignore !== "file")
+		message.file += `[${latestStackFilePart}] `;
+}
+
+function addCausedByToMessage(message: Message, causedBy: any | undefined, ignore?: keyof Message) {
+	if (causedBy != null) {
+		if (message.terminal != null && ignore !== "terminal")
+			message.terminal += `\nCaused by: \x1b[31m${Core.errorToString(causedBy)}\x1b[0m`;
+		if (message.file != null && ignore !== "file")
+			message.file += `\nCaused by: ${Core.errorToString(causedBy)}`;
+	}
+}
+
+function addArgsToMessage(message: Message, args: Record<string, any> | undefined, ignore?: keyof Message) {
+	if (args) {
+		const hasTerminal = message.terminal != null && ignore !== "terminal";
+		const hasFile = message.file != null && ignore !== "file";
+		for (let [k, v] of Object.entries(args)) {
+			if (v === undefined) continue;
+
+			let stringifiedV: string | undefined;
+			if (hasTerminal) {
+				if (typeof v === "string")
+					message.terminal += `\n    ${k}: \x1b[32m${v}\x1b[0m`;
+				else if (typeof v === "symbol")
+					message.terminal += `\n    ${k}: \x1b[32m${String(v)}\x1b[0m`;
+				else if (typeof v === "bigint" || typeof v === "number" || typeof v === "boolean")
+					message.terminal += `\n    ${k}: \x1b[33m${v}\x1b[0m`;
+				else {
+					stringifiedV ??= JSON.stringify(v);
+					message.terminal += `\n    ${k}: ${stringifiedV}`;
+				}
+			}
+			if (hasFile) {
+				stringifiedV ??= JSON.stringify(v);
+				message.file         += `\n    ${k}: ${stringifiedV}`;
+			}
+		}
+	}
+	return message;
+}
+
+function addStackTraceToMessage(message: Message, ignore?: keyof Message) {
+	if (message.terminal != null && ignore !== "terminal")
+		message.terminal += `\n${latestStackTrace}`;
+	if (message.file != null && ignore !== "file")
+		message.terminal += `\n${latestStackTrace}`;
+}
+
+function outputMessage(message: Message, moduleName: string, ignore?: keyof Message) {
+	if (message.terminal != null && ignore !== "terminal") {
+		if (stopTerminalOutput)
+			terminalOutput.push(message.terminal);
+		else
+			process.stdout.write(message.terminal);
+	}
+	if (message.file != null && ignore !== "file")
+		Core.fs.append(getLogFilePath(moduleName), message.file);
+}
+
 export function verbose(msg: any, options?: {args?: Record<string, any>, module?: string, ignoreNextStacks?: number}) {
-	if (!options) options = {};
-	if (!options.module) options.module = Core.name;
-
-	let message = "";
-
-	// time, [HH:MM:SS]
-	const date = new Date();
-	const time = {h: formatDigit(date.getUTCHours()), m: formatDigit(date.getUTCMinutes()), s: formatDigit(date.getUTCSeconds()), ms: formatDigit(date.getUTCMilliseconds())};
-	message += `[${time.h}:${time.m}:${time.s}.${time.ms}] `;
-
-	// specify log type
-	message += `[VERBOSE] `;
-
-	// script file path & log message
+	options ??= {};
+	options.module ??= Core.name;
 	ignoreNextStacks = options.ignoreNextStacks ?? 1;
-	const stack = new Error().stack;
-	message += `[${latestStackFilePart}] ${msg}`;
+	new Error().stack;
 
-	// arguments specified in options.args
-	if (options.args) for (let [k, v] of Object.entries(options.args)) {
-		v = JSON.stringify(v);
-		message += `\n    ${k}: ${v}`;
-	}
-
-	message += "\n\n";
-
-	Core.fs.append(getLogFilePath(options.module), message);
+	// only file is used here
+	const message: Message = {file: ""};
+	addTimeToMessage(message, new Date());
+	addTypeToMessage(message, "VERBOSE");
+	addNameToMessage(message, options.module);
+	addStringToMessage(message, `${msg}`);
+	addArgsToMessage(message, options.args);
+	//addStackTraceToMessage(message, "terminal"); // remove 2nd argument for printing stacks to terminal
+	addStringToMessage(message, "\n");
+	outputMessage(message, options.module);
 }
 
-export function info(msg: any, options?: {args?: Record<string, any>, module?: string, ignoreNextStacks?: number, dontPrintTerminal?: boolean, dontPrintFile?: boolean}) {
-	if (!options) options = {};
-	if (!options.module) options.module = Core.name;
-
-	const message = { file: "", terminal: "" };
-
-	// time, [HH:MM:SS]
-	const date = new Date();
-	const time = {h: formatDigit(date.getUTCHours()), m: formatDigit(date.getUTCMinutes()), s: formatDigit(date.getUTCSeconds()), ms: formatDigit(date.getUTCMilliseconds())};
-	message.file +=     `[${time.h}:${time.m}:${time.s}.${time.ms}] `;
-	message.terminal += `[\x1b[34m${time.h}:${time.m}:${time.s}.${time.ms}\x1b[0m] `;
-
-	// specify log type
-	message.file +=     `[INFO] `;
-	message.terminal += `[INFO] `;
-
-	// script file path & log message
+export function info(msg: any, options?: {args?: Record<string, any>, module?: string, ignoreNextStacks?: number, dontPrint?: keyof Message}) {
+	options ??= {};
+	options.module ??= Core.name;
 	ignoreNextStacks = options.ignoreNextStacks ?? 1;
-	const stack = new Error().stack;
-	message.file +=     `[${latestStackFilePart}] ${msg}`;
-	message.terminal += `[\x1b[36m${options.module}\x1b[0m] ${msg}`;
+	new Error().stack;
 
-	// arguments specified in options.args
-	if (options.args) for (let [k, v] of Object.entries(options.args)) {
-		if (v === undefined) continue;
-		v = JSON.stringify(v);
-		message.file +=     `\n    ${k}: ${v}`;
-		message.terminal += `\n    ${k}: \x1b[32m${v}\x1b[0m`;
-	}
-
-	// stack trace
-	//if (stack) {
-		//message.file +=     `\n${latestStackTrace}`;
-		//message.terminal += `\n${latestStackTrace}`; // uncomment for printing stacks to terminal
-	//}
-
-	message.file +=     "\n\n";
-	message.terminal += "\n\n";
-
-	if (!options.dontPrintFile)
-		Core.fs.append(getLogFilePath(options.module), message.file);
-	if (!options.dontPrintTerminal) {
-		if (stopTerminalOutput)
-			terminalOutput.push(message.terminal);
-		else
-			process.stdout.write(message.terminal);
-	}
+	const message: Message = {file: "", terminal: ""};
+	addTimeToMessage(message, new Date());
+	addTypeToMessage(message, "INFO");
+	addNameToMessage(message, options.module);
+	addStringToMessage(message, `${msg}`);
+	addArgsToMessage(message, options.args);
+	//addStackTraceToMessage(message, "terminal"); // remove 2nd argument for printing stacks to terminal
+	addStringToMessage(message, "\n");
+	outputMessage(message, options.module, options.dontPrint);
 }
 
-export function warn(msg: any, options?: {args?: Record<string, any>, causedBy?: any, module?: string, ignoreNextStacks?: number, dontPrintTerminal?: boolean, dontPrintFile?: boolean}) {
-	if (!options) options = {};
-	if (!options.module) options.module = Core.name;
-
-	const message = { file: "", terminal: "" };
-
-	// time, [HH:MM:SS]
-	const date = new Date();
-	const time = {h: formatDigit(date.getUTCHours()), m: formatDigit(date.getUTCMinutes()), s: formatDigit(date.getUTCSeconds()), ms: formatDigit(date.getUTCMilliseconds())};
-	message.file +=     `[${time.h}:${time.m}:${time.s}.${time.ms}] `;
-	message.terminal += `[\x1b[34m${time.h}:${time.m}:${time.s}.${time.ms}\x1b[0m] `;
-
-	// specify log type
-	message.file +=     `[WARN] `;
-	message.terminal += `[\x1b[33mWARN\x1b[0m] `;
-
-	// script file path & log message
+export function warn(msg: any, options?: {args?: Record<string, any>, causedBy?: any, module?: string, ignoreNextStacks?: number, dontPrint?: keyof Message}) {
+	options ??= {};
+	options.module ??= Core.name;
 	ignoreNextStacks = options.ignoreNextStacks ?? 1;
-	const stack = new Error().stack;
-	message.file +=     `[${latestStackFilePart}] ${msg}`;
-	message.terminal += `[\x1b[36m${options.module}\x1b[0m] ${msg}`;
+	new Error().stack;
 
-	// arguments specified in options.args
-	if (options.args) for (let [k, v] of Object.entries(options.args)) {
-		if (v === undefined) continue;
-		v = JSON.stringify(v);
-		message.file +=     `\n    ${k}: ${v}`;
-		message.terminal += `\n    ${k}: \x1b[32m${v}\x1b[0m`;
-	}
-
-	if (options.causedBy) {
-		message.file += `\nCaused by: ${options.causedBy instanceof Error ? `${options.causedBy.name}: ${options.causedBy.message}` : options.causedBy}`;
-		message.terminal += `\nCaused by: \x1b[31m${options.causedBy instanceof Error ? `${options.causedBy.name}: ${options.causedBy.message}` : options.causedBy}\x1b[0m`;
-	}
-
-	// stack trace
-	//if (stack) {
-		//message.file +=     `\n${latestStackTrace}`;
-		//message.terminal += `\n${latestStackTrace}`; // uncomment for printing stacks to terminal
-	//}
-
-	message.file +=     "\n\n";
-	message.terminal += "\n\n";
-
-	if (!options.dontPrintFile)
-		Core.fs.append(getLogFilePath(options.module), message.file);
-	if (!options.dontPrintTerminal) {
-		if (stopTerminalOutput)
-			terminalOutput.push(message.terminal);
-		else
-			process.stdout.write(message.terminal);
-	}
+	const message: Message = {file: "", terminal: ""};
+	addTimeToMessage(message, new Date());
+	addTypeToMessage(message, "WARN");
+	addNameToMessage(message, options.module);
+	addStringToMessage(message, `${msg}`);
+	addArgsToMessage(message, options.args);
+	addCausedByToMessage(message, options.causedBy);
+	//addStackTraceToMessage(message, "terminal"); // remove 2nd argument for printing stacks to terminal
+	addStringToMessage(message, "\n");
+	outputMessage(message, options.module, options.dontPrint);
 }
 
-export function error(msg: any, options?: {args?: Record<string, any>, error?: any, module?: string, ignoreNextStacks?: number, dontPrintTerminal?: boolean, dontPrintFile?: boolean}) {
-	if (!options) options = {};
-	if (!options.module) options.module = Core.name;
+export function error(msg: any, options?: {args?: Record<string, any>, causedBy?: any, module?: string, ignoreNextStacks?: number, dontPrint?: keyof Message}) {
+	options ??= {};
+	options.module ??= Core.name;
 
-	const message = { file: "", terminal: "" };
-
-	// time, [HH:MM:SS]
-	const date = new Date();
-	const time = {h: formatDigit(date.getUTCHours()), m: formatDigit(date.getUTCMinutes()), s: formatDigit(date.getUTCSeconds()), ms: formatDigit(date.getUTCMilliseconds())};
-	message.file +=     `[${time.h}:${time.m}:${time.s}.${time.ms}] `;
-	message.terminal += `[\x1b[34m${time.h}:${time.m}:${time.s}.${time.ms}\x1b[0m] `;
-
-	// specify log type
-	message.file +=     `[ERROR] `;
-	message.terminal += `[\x1b[31mERROR\x1b[0m] `;
+	const message: Message = {file: "", terminal: ""};
+	addTimeToMessage(message, new Date());
+	addTypeToMessage(message, "ERROR");
 
 	// script file path & log message
 	let stack: string | undefined;
-	let error = options.error instanceof Error ? options.error : (msg instanceof Error ? msg : null);
-	if (error instanceof Error) {
+	let causedBy = options.causedBy instanceof Error ? options.causedBy : (msg instanceof Error ? msg : null);
+	if (causedBy instanceof Error) {
 		ignoreNextStacks = options.ignoreNextStacks ?? 0;
-		stack = error.stack;
-		message.file +=     `[${latestStackFilePart}] ${msg}`;
-		message.terminal += `[\x1b[36m${options.module}\x1b[0m] ${msg}`;
+		stack = causedBy.stack;
+		addNameToMessage(message, options.module);
 
-		const fields = Object.getOwnPropertyNames(error);
+		const fields = Object.getOwnPropertyNames(causedBy);
 		fields.splice(fields.indexOf("message"), 1);
 		if (fields.includes("stack")) fields.splice(fields.indexOf("stack"), 1);
 		if (!options.args) options.args = {};
@@ -215,74 +224,39 @@ export function error(msg: any, options?: {args?: Record<string, any>, error?: a
 				if (options.args[k]) k = `_${k}`;
 				else break;
 			}
-			options.args[k] = (error as any)[k];
+			options.args[k] = (causedBy as any)[k];
 		}
 	}
 	else {
 		ignoreNextStacks = options.ignoreNextStacks ?? 1;
 		stack = new Error().stack;
-		message.file +=     `[${latestStackFilePart}] ${msg}`;
-		message.terminal += `[\x1b[36m${options.module}\x1b[0m] ${msg}`;
+		addNameToMessage(message, options.module);
 	}
 
-	// arguments specified in options.args
-	if (options.args) for (let [k, v] of Object.entries(options.args)) {
-		if (v === undefined) continue;
-		v = JSON.stringify(v);
-		message.file +=     `\n    ${k}: ${v}`;
-		message.terminal += `\n    ${k}: \x1b[32m${v}\x1b[0m`;
-	}
-
-	if (options.error) {
-		message.file += `\nCaused by: ${options.error instanceof Error ? `${options.error.name}: ${options.error.message}` : options.error}`;
-		message.terminal += `\nCaused by: \x1b[31m${options.error instanceof Error ? `${options.error.name}: ${options.error.message}` : options.error}\x1b[0m`;
-	}
-
-	// stack trace
-	if (stack) {
-		message.file +=     `\n${latestStackTrace}`;
-		//message.terminal += `\n${latestStackTrace}`; // uncomment for printing stacks to terminal
-	}
-
-	message.file +=     "\n\n";
-	message.terminal += "\n\n";
-
-	if (!options.dontPrintFile)
-		Core.fs.append(getLogFilePath(options.module), message.file);
-	if (!options.dontPrintTerminal) {
-		if (stopTerminalOutput)
-			terminalOutput.push(message.terminal);
-		else
-			process.stdout.write(message.terminal);
-	}
+	addArgsToMessage(message, options.args);
+	addCausedByToMessage(message, options.causedBy);
+	//addStackTraceToMessage(message, "terminal"); // remove 2nd argument for printing stacks to terminal
+	addStringToMessage(message, "\n");
+	outputMessage(message, options.module, options.dontPrint);
 }
 
-export function fatal(msg: any, options?: {args?: Record<string, any>, error?: any, module?: string, ignoreNextStacks?: number, dontPrintTerminal?: boolean, dontPrintFile?: boolean, errorCode?: number}) {
-	if (!options) options = {};
-	if (!options.module) options.module = Core.name;
+export function fatal(msg: any, options?: {args?: Record<string, any>, causedBy?: any, module?: string, ignoreNextStacks?: number, dontPrint?: keyof Message, errorCode?: number}) {
+	options ??= {};
+	options.module ??= Core.name;
 
 	const message = { file: "", terminal: "" };
-
-	// time, [HH:MM:SS]
-	const date = new Date();
-	const time = {h: formatDigit(date.getUTCHours()), m: formatDigit(date.getUTCMinutes()), s: formatDigit(date.getUTCSeconds()), ms: formatDigit(date.getUTCMilliseconds())};
-	message.file +=     `[${time.h}:${time.m}:${time.s}.${time.ms}] `;
-	message.terminal += `[\x1b[34m${time.h}:${time.m}:${time.s}.${time.ms}\x1b[0m] `;
-
-	// specify log type
-	message.file +=     `[ERROR] `;
-	message.terminal += `[\x1b[31mFATAL\x1b[0m] `;
+	addTimeToMessage(message, new Date());
+	addTypeToMessage(message, "FATAL");
 
 	// script file path & log message
 	let stack: string | undefined;
-	let error = options.error instanceof Error ? options.error : (msg instanceof Error ? msg : null);
-	if (error instanceof Error) {
+	let causedBy = options.causedBy instanceof Error ? options.causedBy : (msg instanceof Error ? msg : null);
+	if (causedBy instanceof Error) {
 		ignoreNextStacks = options.ignoreNextStacks ?? 0;
-		stack = error.stack;
-		message.file +=     `[${latestStackFilePart}] ${msg}`;
-		message.terminal += `[\x1b[36m${options.module}\x1b[0m] ${msg}`;
+		stack = causedBy.stack;
+		addNameToMessage(message, options.module);
 
-		const fields = Object.getOwnPropertyNames(error);
+		const fields = Object.getOwnPropertyNames(causedBy);
 		fields.splice(fields.indexOf("message"), 1);
 		if (fields.includes("stack")) fields.splice(fields.indexOf("stack"), 1);
 		if (!options.args) options.args = {};
@@ -291,49 +265,21 @@ export function fatal(msg: any, options?: {args?: Record<string, any>, error?: a
 				if (options.args[k]) k = `_${k}`;
 				else break;
 			}
-			options.args[k] = (error as any)[k];
+			options.args[k] = (causedBy as any)[k];
 		}
 	}
 	else {
 		ignoreNextStacks = options.ignoreNextStacks ?? 1;
 		stack = new Error().stack;
-		message.file +=     `[${latestStackFilePart}] ${msg}`;
-		message.terminal += `[\x1b[36m${options.module}\x1b[0m] ${msg}`;
+		addNameToMessage(message, options.module);
 	}
 
-	// arguments specified in options.args
-	if (options.args) for (let [k, v] of Object.entries(options.args)) {
-		if (v === undefined) continue;
-		v = JSON.stringify(v);
-		message.file +=     `\n    ${k}: ${v}`;
-		message.terminal += `\n    ${k}: \x1b[32m${v}\x1b[0m`;
-	}
-
-	// stack trace
-	if (stack) {
-		let part = ""
-		if (options.error) {
-			part = `\nCaused by: ${options.error instanceof Error ? `${options.error.name}: ${options.error.message}` : options.error}`;
-			message.file += part;
-			message.terminal += part;
-		}
-		part =     `\n${latestStackTrace}`;
-		message.file += part;
-		message.terminal += part;
-	}
-
-	message.file +=     "\n\n";
-	message.terminal += "\n\n";
-
-	if (!options.dontPrintFile)
-		Core.fs.append(getLogFilePath(options.module), message.file);
-	if (!options.dontPrintTerminal) {
-		if (stopTerminalOutput)
-			terminalOutput.push(message.terminal);
-		else
-			process.stdout.write(message.terminal);
-	}
-	return process.exit(options.errorCode ?? 1);
+	addArgsToMessage(message, options.args);
+	addCausedByToMessage(message, options.causedBy);
+	addStackTraceToMessage(message);
+	addStringToMessage(message, "\n");
+	outputMessage(message, options.module, options.dontPrint);
+	return Core.exit(options.errorCode ?? 1);
 }
 
 let stopTerminalOutput: boolean = true;
@@ -393,9 +339,9 @@ export function initialize() {
 		return `${error.name}: ${error.message}\n\n${message}`;
 	};
 
-	process.on("uncaughtException", error => {
+	process.on("uncaughtException", causedBy => {
 		Core.log.releaseStoppedTerminalOutput();
-		fatal("Uncaught exception occurred", {error, errorCode: 1});
+		fatal("Uncaught exception occurred", {causedBy, errorCode: 1});
 	});
 }
 

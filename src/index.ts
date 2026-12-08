@@ -55,6 +55,18 @@ export class Core extends EventEmitter {
 		return process.exit(code);
 	}
 
+	errorToString(err: any) {
+		if (err instanceof Error) {
+			let str = "";
+			if (err.name !== "Error")
+				str += `${err.name}: `;
+			str += err.message;
+			return str;
+		}
+		else
+			return `${err}`;
+	}
+
 	override once<EventName extends keyof CoreEvents>(eventName: EventName, listener: CoreEvents[EventName]) {
 		return super.once(eventName, listener);
 	}

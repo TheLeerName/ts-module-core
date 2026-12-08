@@ -56,8 +56,8 @@ export class Modules {
 				const instance: IModule = (await import(`./modules/${folder.name}/index.js`)).default;
 				if (!instance.doNotAutoAdd) this.instances.add(instance);
 				this.folders.set(instance.name, folder.name);
-			} catch(error) {
-				Core.log.error(`Loading module in folder "${folder.name}" failed`, {error, args: {triedToRun: `import(./dist/modules/${folder.name}/index.js)`}});
+			} catch(causedBy) {
+				Core.log.error(`Loading module in folder "${folder.name}" failed`, {causedBy, args: {triedToRun: `import(./dist/modules/${folder.name}/index.js)`}});
 				continue;
 			}
 		}
@@ -70,8 +70,8 @@ export class Modules {
 			Core.emit("beforeModuleInitialize", instance);
 			try {
 				await instance.initialize!();
-			} catch(error) {
-				Core.log.error(`Initializing module "${instance.name}" failed`, {error});
+			} catch(causedBy) {
+				Core.log.error(`Initializing module "${instance.name}" failed`, {causedBy});
 				this.instances.delete(instance);
 			}
 			Core.emit("afterModuleInitialize", instance);
