@@ -132,7 +132,7 @@ function addStackTraceToMessage(message: Message, ignore?: keyof Message) {
 	if (message.terminal != null && ignore !== "terminal")
 		message.terminal += `\n${latestStackTrace}`;
 	if (message.file != null && ignore !== "file")
-		message.terminal += `\n${latestStackTrace}`;
+		message.file += `\n${latestStackTrace}`;
 }
 
 function outputMessage(message: Message, moduleName: string, ignore?: keyof Message) {
