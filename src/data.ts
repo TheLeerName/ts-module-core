@@ -10,6 +10,7 @@ export class BaseData {
 
 	constructor(module: IModule) {
 		this.module = module;
+		Core.onExit.push(() => this.save());
 	}
 
 	protected getSavedFields(): DataSaveValue {

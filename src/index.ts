@@ -30,6 +30,7 @@ export class Core extends EventEmitter {
 	readonly log = LogController;
 	readonly modules = ModulesController;
 	readonly terminalCommands = TerminalCommands;
+	readonly onExit: (() => Promise<void>)[] = [];
 
 	humanizeDuration(n: number) {
 		return hD(n, {language: "ru", units: ["d", "h", "m", "s", "ms"]});
@@ -47,6 +48,11 @@ export class Core extends EventEmitter {
 		this.log.releaseStoppedTerminalOutput();
 		await this.modules.initialize();
 		this.emit("initialized");
+	}
+
+	async exit(code?: string | number): Promise<never> {
+		for (const func of this.onExit) await func();
+		return process.exit(code);
 	}
 
 	override once<EventName extends keyof CoreEvents>(eventName: EventName, listener: CoreEvents[EventName]) {
