@@ -6,11 +6,13 @@ export type DataSaveValue = Record<string, any> | any[] | number | string | bool
 export class BaseData {
 	protected module: IModule;
 	readonly filePath: string;
-	protected saveFields: Map<string, () => Promise<any>> = new Map();
+	protected saveFields: Map<string, () => any> = new Map();
+	/** If this `true`, the next non-forced call to {@link save()} will write data. */
+	needsSave = false;
 
 	constructor(module: IModule) {
 		this.module = module;
-		Core.onExit.push(() => this.save());
+		Core.onExit.push(async() => this.save(true));
 	}
 
 	protected getSavedFields(): DataSaveValue {
@@ -34,21 +36,6 @@ export class BaseData {
 	}
 
 	/** @returns If `true`, field was got and successfully validated */
-	protected async registerFieldStringAsync(json: DataSaveValue, name: string, fromSave?: (savedValue: string) => Promise<void>, toSave?: () => Promise<string>) {
-		this.saveFields.set(name, toSave ? toSave : () => (this as any)[name]);
-
-		if (json == null || !(typeof json === "object" && !Array.isArray(json)))
-			return false;
-		if (typeof json[name] === "string") {
-			if (fromSave) await fromSave(json[name]);
-			else (this as any)[name] = json[name];
-			return true;
-		}
-		else
-			return false;
-	}
-
-	/** @returns If `true`, field was got and successfully validated */
 	protected registerFieldNumber(json: DataSaveValue, name: string, fromSave?: (savedValue: number) => void, toSave?: () => number) {
 		this.saveFields.set(name, toSave ? toSave : () => (this as any)[name]);
 
@@ -56,21 +43,6 @@ export class BaseData {
 			return false;
 		if (typeof json[name] === "number") {
 			if (fromSave) fromSave(json[name]);
-			else (this as any)[name] = json[name];
-			return true;
-		}
-		else
-			return false;
-	}
-
-	/** @returns If `true`, field was got and successfully validated */
-	protected async registerFieldNumberAsync(json: DataSaveValue, name: string, fromSave?: (savedValue: number) => Promise<void>, toSave?: () => Promise<number>) {
-		this.saveFields.set(name, toSave ? toSave : () => (this as any)[name]);
-
-		if (json == null || !(typeof json === "object" && !Array.isArray(json)))
-			return false;
-		if (typeof json[name] === "number") {
-			if (fromSave) await fromSave(json[name]);
 			else (this as any)[name] = json[name];
 			return true;
 		}
@@ -94,21 +66,6 @@ export class BaseData {
 	}
 
 	/** @returns If `true`, field was got and successfully validated */
-	protected async registerFieldBooleanAsync(json: DataSaveValue, name: string, fromSave?: (savedValue: boolean) => Promise<void>, toSave?: () => Promise<boolean>) {
-		this.saveFields.set(name, toSave ? toSave : () => (this as any)[name]);
-
-		if (json == null || !(typeof json === "object" && !Array.isArray(json)))
-			return false;
-		if (typeof json[name] === "boolean") {
-			if (fromSave) await fromSave(json[name]);
-			else (this as any)[name] = json[name];
-			return true;
-		}
-		else
-			return false;
-	}
-
-	/** @returns If `true`, field was got and successfully validated */
 	protected registerFieldArray(json: DataSaveValue, name: string, fromSave?: (savedValue: any[]) => void, toSave?: () => any[]) {
 		this.saveFields.set(name, toSave ? toSave : () => (this as any)[name]);
 
@@ -124,55 +81,13 @@ export class BaseData {
 	}
 
 	/** @returns If `true`, field was got and successfully validated */
-	protected async registerFieldArrayAsync(json: DataSaveValue, name: string, fromSave?: (savedValue: any[]) => Promise<void>, toSave?: () => Promise<any[]>) {
-		this.saveFields.set(name, toSave ? toSave : () => (this as any)[name]);
-
-		if (json == null || !(typeof json === "object" && !Array.isArray(json)))
-			return false;
-		if (Array.isArray(json[name])) {
-			if (fromSave) await fromSave(json[name]);
-			else (this as any)[name].push(...json[name]);
-			return true;
-		}
-		else
-			return false;
-	}
-
-	/** @returns If `true`, field was got and successfully validated */
 	protected registerFieldMap(json: DataSaveValue, name: string, fromSave?: (savedValue: Record<string, any>) => void, toSave?: () => Record<string, any>) {
-		this.saveFields.set(name, toSave ? toSave : (() => {
-			const save: Record<string, any> = {};
-			for (const [k, v] of (this as any)[name].entries()) {
-				save[k] = v;
-			}
-			return save;
-		}) as any);
+		this.saveFields.set(name, toSave ? toSave : () => Object.fromEntries((this as any)[name]));
 
 		if (json == null || !(typeof json === "object" && !Array.isArray(json)))
 			return false;
 		if (this.isRecord(json[name])) {
 			if (fromSave) fromSave(json[name]);
-			else Object.entries(json[name]).forEach(([k, v]) => (this as any)[name].set(k, v));
-			return true;
-		}
-		else
-			return false;
-	}
-
-	/** @returns If `true`, field was got and successfully validated */
-	protected async registerFieldMapAsync(json: DataSaveValue, name: string, fromSave?: (savedValue: Record<string, any>) => Promise<void>, toSave?: () => Promise<Record<string, any>>) {
-		this.saveFields.set(name, toSave ? toSave : (() => {
-			const save: Record<string, any> = {};
-			for (const [k, v] of (this as any)[name].entries()) {
-				save[k] = v;
-			}
-			return save;
-		}) as any);
-
-		if (json == null || !(typeof json === "object" && !Array.isArray(json)))
-			return false;
-		if (this.isRecord(json[name])) {
-			if (fromSave) await fromSave(json[name]);
 			else Object.entries(json[name]).forEach(([k, v]) => (this as any)[name].set(k, v));
 			return true;
 		}
@@ -190,24 +105,15 @@ export class BaseData {
 		return true;
 	}
 
-	/** @returns If `true`, field was got and successfully validated */
-	protected async registerFieldAnyAsync(json: DataSaveValue, name: string, fromSave: (savedValue: DataSaveValue) => Promise<void>, toSave: () => Promise<DataSaveValue>) {
-		this.saveFields.set(name, toSave);
-
-		if (json == null || !(typeof json === "object" && !Array.isArray(json)))
-			return false;
-		await fromSave(json[name]);
-		return true;
-	}
-
 	protected isRecord<Value>(obj: unknown): obj is Record<string, Value> {
 		return obj != null && typeof obj === "object" && !Array.isArray(obj);
 	}
 
-	async save() {
-		const json: any = {};
-		for (const [field, getter] of this.saveFields)
-			json[field] = await getter();
-		Core.fs.write(this.filePath, JSON.stringify(json));
+	save(force?: boolean) {
+		if (force || this.needsSave) {
+			const json = Object.fromEntries(Array.from(this.saveFields.entries()).map(([field, getter]) => [field, getter()]));
+			Core.fs.write(this.filePath, JSON.stringify(json));
+			this.needsSave = false;
+		}
 	}
 }

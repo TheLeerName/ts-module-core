@@ -50,7 +50,7 @@ export class Core extends EventEmitter {
 		this.emit("initialized");
 	}
 
-	async exit(code?: string | number): Promise<never> {
+	async exit(code?: string | number) {
 		for (const func of this.onExit) await func();
 		return process.exit(code);
 	}
