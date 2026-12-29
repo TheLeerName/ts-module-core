@@ -157,7 +157,7 @@ export class Modules {
 					record.status = "prepared";
 			}
 			catch(causedBy) {
-				await this.fail(record, "load-failed", causedBy);
+				await this.fail(record, "load_failed", causedBy);
 			}
 		}
 
@@ -197,7 +197,7 @@ export class Modules {
 				await this.runAfterCallbacks(record.module.name, record.module);
 			}
 			catch(causedBy) {
-				await this.fail(record, "initialization-failed", causedBy);
+				await this.fail(record, "initialization_failed", causedBy);
 			}
 		}
 
@@ -301,7 +301,7 @@ export class Modules {
 		}
 		catch(causedBy) {
 			if (ownerRecord != null)
-				await this.fail(ownerRecord, "load-failed", causedBy);
+				await this.fail(ownerRecord, "load_failed", causedBy);
 			else
 				throw causedBy;
 		}
@@ -315,18 +315,18 @@ export class Modules {
 		}
 		catch(causedBy) {
 			if (ownerRecord != null)
-				await this.fail(ownerRecord, "initialization-failed", causedBy);
+				await this.fail(ownerRecord, "initialization_failed", causedBy);
 			else
 				Core.log.error(`Module initialization callback failed`, {causedBy});
 		}
 	}
 
-	protected async fail(record: ModuleRecord, status: "load-failed" | "initialization-failed", causedBy: unknown) {
+	protected async fail(record: ModuleRecord, status: Extract<ModuleInitializationFailure["status"], "load_failed" | "initialization_failed">, causedBy: unknown) {
 		if (record.status === "failed" || record.status === "skipped") return;
 		record.status = "failed";
 		record.error = causedBy;
 		this.instances.delete(record.module);
-		Core.log.error(`${status === "load-failed" ? "Loading" : "Initializing"} module "${record.module.name}" failed`, {causedBy});
+		Core.log.error(`${status === "load_failed" ? "Loading" : "Initializing"} module "${record.module.name}" failed`, {causedBy});
 		await this.runAfterCallbacks(record.module.name, record.module.name);
 	}
 
