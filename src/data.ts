@@ -96,6 +96,19 @@ export class BaseData {
 	}
 
 	/** @returns If `true`, field was got and successfully validated */
+	protected registerFieldObject<Object = object>(json: DataSaveValue, name: string, fromSave?: (savedValue: Object) => void, toSave?: () => Object) {
+		this.saveFields.set(name, toSave ? toSave : () => (this as any)[name]);
+
+		if (json == null || typeof json !== "object" || Array.isArray(json))
+			return false;
+
+		const jsonName: Object = json[name];
+		if (fromSave) fromSave(jsonName);
+		else (this as any)[name] = jsonName;
+		return true;
+	}
+
+	/** @returns If `true`, field was got and successfully validated */
 	protected registerFieldAny(json: DataSaveValue, name: string, fromSave: (savedValue: DataSaveValue) => void, toSave: () => DataSaveValue) {
 		this.saveFields.set(name, toSave as any);
 
