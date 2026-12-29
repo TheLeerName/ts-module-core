@@ -24,7 +24,7 @@
 			"fromFile": "./package.json",
 			"fromValue": "version",
 			"toFile": "./dist/index.js",
-			"toValue": "this.version"
+			"toValue": "version"
 		}
 	],
 	"allowScripts": {
