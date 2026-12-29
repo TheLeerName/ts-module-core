@@ -41,11 +41,15 @@ export class Core extends EventEmitter {
 		this.log.info(`Running version ${this.version}`);
 
 		await this.modules.load();
-
-		if (await TerminalCommands.run())
-			return;
-
+		await this.modules.prepare();
 		this.log.releaseStoppedTerminalOutput();
+
+		if (await TerminalCommands.run()) {
+			this.modules.logInitializationSummary();
+			await this.exit(0);
+			return;
+		}
+
 		await this.modules.initialize();
 		this.emit("initialized");
 	}
