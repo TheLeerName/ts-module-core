@@ -3,3 +3,12 @@
 /package-lock.json
 
 /data
+
+/src/modules/*
+!/src/modules/discord
+!/src/modules/discord-guest-voice-channel
+!/src/modules/discord-reaction-autorole
+!/src/modules/discord-rooms
+!/src/modules/twitch
+!/src/modules/twitch-in-discord-commands
+!/src/modules/twitch-notifications
