@@ -1,9 +1,13 @@
+# vscode
+.vscode/
+
+# build outputs
 /node_modules
+/data
 /dist
 /package-lock.json
 
-/data
-
+# git submodules
 /src/modules/*
 !/src/modules/discord
 !/src/modules/discord-guest-voice-channel
